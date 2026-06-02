@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Стабілізація відео</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="page-wrapper">
+        <!-- Header -->
+        <header class="page-header">
+            <div class="header-content">
+                <h1 class="header-title">Стабілізація відео</h1>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="content-wrapper">
+                <!-- Configuration Panel -->
+                <aside class="config-panel">
+                    <section class="config-card">
+                        <header class="card-header">
+                            <h2 class="card-title">Налаштування</h2>
+                        </header>
+
+                        <div class="card-body">
+                            <!-- Video Selection -->
+                            <section class="config-section">
+                                <h3 class="section-title">1. Вибір відео</h3>
+                                <div class="form-group">
+                                    <label for="videoSelect" class="form-label">
+                                        Відео з датасету DeepStab:
+                                    </label>
+                                    <select id="videoSelect" class="form-select">
+                                        <option value="">Завантаження...</option>
+                                    </select>
+                                    <div id="videoInfo" class="video-info"></div>
+                                </div>
+                            </section>
+
+                            <!-- Algorithm Selection -->
+                            <section class="config-section">
+                                <h3 class="section-title">2. Алгоритм</h3>
+                                <div class="form-group">
+                                    <label for="algorithmSelect" class="form-label">
+                                        Метод стабілізації:
+                                    </label>
+                                    <select id="algorithmSelect" class="form-select">
+                                        <option value="orb">ORB — Oriented FAST and Rotated BRIEF</option>
+                                        <option value="akaze">AKAZE — Accelerated-KAZE</option>
+                                        <option value="brisk">BRISK — Binary Robust Invariant Scalable Keypoints</option>
+                                        <option value="sift">SIFT — Scale-Invariant Feature Transform</option>
+                                    </select>
+                                </div>
+                            </section>
+
+                            <!-- Smoothing Method -->
+                            <section class="config-section">
+                                <h3 class="section-title">3. Метод згладжування</h3>
+                                <div class="smoothing-group" id="smoothingMethods">
+                                    <label class="smoothing-option">
+                                        <input type="radio" name="smoothing" value="moving_average" class="smoothing-radio" checked>
+                                        <span class="smoothing-card">
+                                            <span class="smoothing-title">Moving Average</span>
+                                            <span class="smoothing-description">Швидкий та ефективний</span>
+                                        </span>
+                                    </label>
+                                    <label class="smoothing-option">
+                                        <input type="radio" name="smoothing" value="gaussian" class="smoothing-radio">
+                                        <span class="smoothing-card">
+                                            <span class="smoothing-title">Gaussian Filter</span>
+                                            <span class="smoothing-description">Плавніші результати</span>
+                                        </span>
+                                    </label>
+                                    <label class="smoothing-option">
+                                        <input type="radio" name="smoothing" value="kalman" class="smoothing-radio">
+                                        <span class="smoothing-card">
+                                            <span class="smoothing-title">Kalman Filter</span>
+                                            <span class="smoothing-description">Найкраща якість</span>
+                                        </span>
+                                    </label>
+                                </div>
+                            </section>
+
+                            <!-- Parameters -->
+                            <section class="config-section">
+                                <h3 class="section-title">4. Параметри</h3>
+
+                                <!-- ORB-only params -->
+                                <div id="orbParams">
+                                    <div class="form-group">
+                                        <label for="numFeatures" class="form-label">
+                                            Кількість Features:
+                                            <span id="numFeaturesValue" class="param-value">3000</span>
+                                        </label>
+                                        <input type="range"
+                                               id="numFeatures"
+                                               class="form-range"
+                                               min="500"
+                                               max="10000"
+                                               value="3000"
+                                               step="500">
+                                        <p class="param-hint">
+                                            Більше features = краща точність, але повільніше
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <!-- AKAZE has no algorithm-specific params (threshold fixed at 0.001) -->
+
+                                <div class="form-group">
+                                    <label class="form-label">Обробка країв:</label>
+                                    <div class="preset-group" id="borderTypes">
+                                        <label class="preset-option">
+                                            <input type="radio" name="border_type" value="black" class="preset-radio" checked>
+                                            <span class="preset-card">
+                                                <span class="preset-title">Чорні краї</span>
+                                                <span class="preset-description">Порожні ділянки залишаються чорними, обрізаються відповідно до налаштування нижче</span>
+                                            </span>
+                                        </label>
+                                        <label class="preset-option">
+                                            <input type="radio" name="border_type" value="reflect" class="preset-radio">
+                                            <span class="preset-card">
+                                                <span class="preset-title">Дзеркалення</span>
+                                                <span class="preset-description">Краї заповнюються дзеркальним відображенням вмісту кадру</span>
+                                            </span>
+                                        </label>
+                                        <label class="preset-option">
+                                            <input type="radio" name="border_type" value="replicate" class="preset-radio">
+                                            <span class="preset-card">
+                                                <span class="preset-title">Копіювання</span>
+                                                <span class="preset-description">Краї заповнюються повторенням крайнього пікселя</span>
+                                            </span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="form-group" id="cropPresetGroup">
+                                    <label class="form-label">Розмір обрізки:</label>
+                                    <div class="preset-group" id="cropPresets">
+                                        <label class="preset-option">
+                                            <input type="radio" name="crop_preset" value="minimal" class="preset-radio">
+                                            <span class="preset-card">
+                                                <span class="preset-title">Мінімальна</span>
+                                                <span class="preset-description">Найбільше поле зору, агресивне згладжування траєкторії</span>
+                                            </span>
+                                        </label>
+                                        <label class="preset-option">
+                                            <input type="radio" name="crop_preset" value="medium" class="preset-radio" checked>
+                                            <span class="preset-card">
+                                                <span class="preset-title">Середня</span>
+                                                <span class="preset-description">Збалансований варіант</span>
+                                            </span>
+                                        </label>
+                                        <label class="preset-option">
+                                            <input type="radio" name="crop_preset" value="maximum" class="preset-radio">
+                                            <span class="preset-card">
+                                                <span class="preset-title">Максимальна</span>
+                                                <span class="preset-description">Найменше поле зору, консервативне згладжування траєкторії</span>
+                                            </span>
+                                        </label>
+                                    </div>
+                                    <p class="param-hint">Чим менше обрізки — тим ширше поле зору, але більший вплив на траєкторію при сильному тремтінні</p>
+                                </div>
+                            </section>
+                        </div>
+
+                        <footer class="card-footer">
+                            <button id="startButton" class="btn btn-primary btn-start">
+                                Запустити стабілізацію
+                            </button>
+                        </footer>
+                    </section>
+                </aside>
+
+                <!-- Results Panel -->
+                <section class="results-panel">
+                    <!-- Progress Section -->
+                    <article id="progressSection" class="results-card progress-card hidden">
+                        <header class="card-header">
+                            <h2 class="card-title">Обробка</h2>
+                        </header>
+                        <div class="card-body">
+                            <div class="progress-wrapper">
+                                <div class="progress-bar">
+                                    <div id="progressBarFill" class="progress-fill"></div>
+                                </div>
+                                <p id="progressText" class="progress-text">Ініціалізація...</p>
+                            </div>
+                            <div id="processingInfo" class="processing-info"></div>
+                        </div>
+                    </article>
+
+                    <!-- Results Section -->
+                    <article id="resultsSection" class="results-card comparison-card hidden">
+                        <header class="card-header">
+                            <h2 class="card-title">Результати</h2>
+                        </header>
+
+                        <div class="card-body">
+                            <!-- Video Comparison -->
+                            <section class="video-comparison">
+                                <div class="video-wrapper">
+                                    <h3 class="video-title">Оригінал</h3>
+                                    <div class="video-container">
+                                        <video id="originalVideo" class="video-player" controls></video>
+                                    </div>
+                                </div>
+                                <div class="video-wrapper">
+                                    <h3 class="video-title">Стабілізоване</h3>
+                                    <div class="video-container">
+                                        <video id="stabilizedVideo" class="video-player" controls></video>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- Keypoints Button + Visualization -->
+                            <div class="keypoints-trigger">
+                                <button id="keypointsButton" class="btn btn-outline btn-keypoints hidden">
+                                    Детекція ключових точок
+                                </button>
+                            </div>
+                            <section id="keypointsSection" class="keypoints-section hidden">
+                            </section>
+
+                            <!-- Quality Metrics -->
+                            <section class="metrics-section">
+                                <h3 class="section-title">Метрики якості стабілізації</h3>
+
+                                <!-- 1. Стабільність руху -->
+                                <div class="metric-category">
+                                    <h4 class="metric-category-title">Стабільність руху</h4>
+                                    <div class="metrics-grid">
+                                        <div class="metric-item">
+                                            <span class="metric-label">ITF</span>
+                                            <span id="metricITF" class="metric-value">-</span>
+                                            <p class="metric-hint">Частка джиттеру що залишилась. 0 — ідеально, 1 — без змін. Менше = краще.</p>
+                                        </div>
+                                        <div class="metric-item">
+                                            <span class="metric-label">Загальна плавність</span>
+                                            <span id="metricSmoothness" class="metric-value">-</span>
+                                            <div class="metric-bar">
+                                                <div id="metricSmoothnessBar" class="metric-bar-fill"></div>
+                                            </div>
+                                            <p class="metric-hint">Скільки загального тремтіння видалено по всіх осях. Більше = краще.</p>
+                                        </div>
+                                        <div class="metric-item">
+                                            <span class="metric-label">Зниження дисперсії dx</span>
+                                            <span id="metricVarDx" class="metric-value">-</span>
+                                            <div class="metric-bar">
+                                                <div id="metricVarDxBar" class="metric-bar-fill"></div>
+                                            </div>
+                                            <p class="metric-hint">Зменшення горизонтального тремтіння (рух вліво/вправо).</p>
+                                        </div>
+                                        <div class="metric-item">
+                                            <span class="metric-label">Зниження дисперсії dy</span>
+                                            <span id="metricVarDy" class="metric-value">-</span>
+                                            <div class="metric-bar">
+                                                <div id="metricVarDyBar" class="metric-bar-fill"></div>
+                                            </div>
+                                            <p class="metric-hint">Зменшення вертикального тремтіння (рух вгору/вниз).</p>
+                                        </div>
+                                        <div class="metric-item">
+                                            <span class="metric-label">Зниження дисперсії d&#952;</span>
+                                            <span id="metricVarDa" class="metric-value">-</span>
+                                            <div class="metric-bar">
+                                                <div id="metricVarDaBar" class="metric-bar-fill"></div>
+                                            </div>
+                                            <p class="metric-hint">Зменшення кутового тремтіння (обертання камери).</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 2. Якість зображення -->
+                                <div class="metric-category">
+                                    <h4 class="metric-category-title">
+                                        Якість зображення
+                                        <span id="iqMode" class="metric-mode-badge"></span>
+                                    </h4>
+                                    <div class="metrics-grid">
+                                        <div class="metric-item">
+                                            <span class="metric-label">PSNR (середнє)</span>
+                                            <span id="metricPSNR" class="metric-value">-</span>
+                                            <p class="metric-hint">Вимірює різницю між пікселями стабілізованого та еталонного відео. &gt;35 dB — відмінно, 25–35 dB — добре, &lt;25 dB — задовільно.</p>
+                                        </div>
+                                        <div class="metric-item">
+                                            <span class="metric-label">SSIM (середнє)</span>
+                                            <span id="metricSSIM" class="metric-value">-</span>
+                                            <div class="metric-bar">
+                                                <div id="metricSSIMBar" class="metric-bar-fill"></div>
+                                            </div>
+                                            <p class="metric-hint">Схожість структури, контрасту та яскравості. &gt;0.9 — відмінно, 0.7–0.9 — добре, &lt;0.7 — задовільно.</p>
+                                        </div>
+                                        <div class="metric-item">
+                                            <span class="metric-label">Найгірший кадр (PSNR)</span>
+                                            <span id="metricPSNRMin" class="metric-value">-</span>
+                                            <p class="metric-hint">Найнижче PSNR у відео — найгірший окремий кадр. &gt;35 dB — відмінно, 25–35 dB — добре, &lt;25 dB — задовільно.</p>
+                                        </div>
+                                        <div class="metric-item">
+                                            <span class="metric-label">Найгірший кадр (SSIM)</span>
+                                            <span id="metricSSIMMin" class="metric-value">-</span>
+                                            <p class="metric-hint">Найнижче SSIM у відео — найгірший окремий кадр. &gt;0.9 — відмінно, 0.7–0.9 — добре, &lt;0.7 — задовільно.</p>
+                                        </div>
+                                        <div class="metric-item">
+                                            <span class="metric-label">Рівномірність PSNR (std)</span>
+                                            <span id="metricPSNRStd" class="metric-value">-</span>
+                                            <p class="metric-hint">Розкид якості між кадрами. ±0–2 dB — рівномірно, ±2–5 dB — прийнятно, &gt;±5 dB — нерівномірно.</p>
+                                        </div>
+                                        <div class="metric-item">
+                                            <span class="metric-label">Рівномірність SSIM (std)</span>
+                                            <span id="metricSSIMStd" class="metric-value">-</span>
+                                            <p class="metric-hint">Розкид якості між кадрами. ±0–0.05 — рівномірно, ±0.05–0.1 — прийнятно, &gt;±0.1 — нерівномірно.</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 3. Геометричні спотворення -->
+                                <div class="metric-category">
+                                    <h4 class="metric-category-title">Геометричні спотворення</h4>
+                                    <div class="metrics-grid">
+                                        <div class="metric-item">
+                                            <span class="metric-label">Cropping Ratio</span>
+                                            <span id="metricCropRatio" class="metric-value">-</span>
+                                            <div class="metric-bar">
+                                                <div id="metricCropRatioBar" class="metric-bar-fill"></div>
+                                            </div>
+                                            <p class="metric-hint">Скільки кадру залишилось після обрізки країв стабілізації. &gt;0.90 — відмінно, 0.80–0.90 — добре, &lt;0.80 — значні втрати поля зору.</p>
+                                        </div>
+                                        <div class="metric-item">
+                                            <span class="metric-label">Distortion Score</span>
+                                            <span id="metricDistortion" class="metric-value">-</span>
+                                            <p class="metric-hint">Наскільки стабілізація спотворює зображення — розтягує або стискає форми. Менше — краще. &lt;0.01 — відмінно, 0.01–0.05 — прийнятно, &gt;0.05 — помітні спотворення.</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 4. Продуктивність -->
+                                <div class="metric-category">
+                                    <h4 class="metric-category-title">Продуктивність</h4>
+                                    <div class="metrics-grid">
+                                        <div class="metric-item">
+                                            <span class="metric-label">Загальний час</span>
+                                            <span id="metricTotalTime" class="metric-value">-</span>
+                                            <p class="metric-hint">Повний час обробки відео від початку до кінця.</p>
+                                        </div>
+                                        <div class="metric-item">
+                                            <span class="metric-label">Оброблено кадрів</span>
+                                            <span id="metricFrames" class="metric-value">-</span>
+                                            <p class="metric-hint">Кількість успішно стабілізованих кадрів.</p>
+                                        </div>
+                                        <div class="metric-item">
+                                            <span class="metric-label">Час / кадр</span>
+                                            <span id="metricTimePerFrame" class="metric-value">-</span>
+                                            <p class="metric-hint">Середній час обробки одного кадру в мілісекундах.</p>
+                                        </div>
+                                        <div class="metric-item">
+                                            <span class="metric-label">FPS обробки</span>
+                                            <span id="metricFPS" class="metric-value">-</span>
+                                            <p class="metric-hint">Швидкість обробки (кількість кадрів, оброблених за секунду).</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- 5. Специфіка методу -->
+                                <div class="metric-category">
+                                    <h4 class="metric-category-title">Специфіка методу</h4>
+                                    <div class="metrics-grid">
+                                        <div class="metric-item">
+                                            <span class="metric-label">Середня к-ть matches</span>
+                                            <span id="metricKeypoints" class="metric-value">-</span>
+                                            <p class="metric-hint">Скільки спільних точок знайдено між двома сусідніми кадрами. Чим більше — тим стабільніша та точніша компенсація руху.</p>
+                                        </div>
+                                        <div class="metric-item">
+                                            <span class="metric-label">Inlier ratio</span>
+                                            <span id="metricInlier" class="metric-value">-</span>
+                                            <p class="metric-hint">Скільки зіставлених точок дійсно описують рух камери, а не є шумом. &gt;80% — відмінно, 50–80% — прийнятно, &lt;50% — ненадійно.</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </section>
+                        </div>
+
+                        <footer class="card-footer">
+                            <button id="downloadButton" class="btn btn-secondary btn-download">
+                                Завантажити стабілізоване відео
+                            </button>
+                        </footer>
+                    </article>
+
+                    <!-- Initial State (Empty State) -->
+                    <article id="initialState" class="results-card empty-state-card">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">
+                                <svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                    <path d="M23 7l-7 5 7 5V7z"></path>
+                                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                                </svg>
+                            </div>
+                            <h3 class="empty-state-title">Оберіть відео та налаштування</h3>
+                            <p class="empty-state-description">
+                                Виберіть відео з датасету, налаштуйте параметри
+                                <br>
+                                і натисніть "Запустити стабілізацію"
+                            </p>
+                        </div>
+                    </article>
+                </section>
+            </div>
+        </main>
+
+        <!-- Session Comparison Table -->
+        <section class="comparison-section" id="comparisonSection" style="display:none;">
+            <div class="comparison-header">
+                <h2 class="comparison-title">Зведена таблиця результатів сесії</h2>
+                <div class="comparison-actions">
+                    <button id="exportCsvBtn" class="btn btn-secondary">Копіювати CSV</button>
+                    <button id="clearTableBtn" class="btn btn-outline">Очистити таблицю</button>
+                </div>
+            </div>
+            <div class="comparison-table-wrapper">
+                <table class="comparison-table" id="comparisonTable">
+                    <thead>
+                        <tr>
+                            <th>Відео</th>
+                            <th>Алгоритм</th>
+                            <th>Features</th>
+                            <th>Згладжування</th>
+                            <th>Обрізка</th>
+                            <th>Краї</th>
+                            <th>ITF ↓</th>
+                            <th>Плавність ↑</th>
+                            <th>PSNR ↑</th>
+                            <th>SSIM ↑</th>
+                            <th>Crop Ratio ↑</th>
+                            <th>Distortion ↓</th>
+                            <th>Inlier % ↑</th>
+                            <th>Matches ↑</th>
+                            <th>Час (с)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="comparisonTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="page-footer">
+            <div class="footer-content">
+                <p class="footer-text">Курсова робота</p>
+                <p class="footer-meta">2026</p>
+            </div>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
